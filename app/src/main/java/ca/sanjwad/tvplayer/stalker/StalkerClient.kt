@@ -879,8 +879,10 @@ class StalkerClient(
                 val cmd = f.optString("cmd").clean()
                 if (id.isNotBlank()) {
                     tries += "file_$id" to { linkFor("/media/file_$id.mpg") }
-                    // series=1 means "episode 1" on some portals, so only movies get it.
-                    if (ep.isBlank()) tries += "file_$id series=1" to { linkFor("/media/file_$id.mpg", "1") }
+                    // series=1 means "episode 1" on some portals, so movies get it straight away. For episodes it's
+                    // tried second: some portals only hand out a working link for an episode's file with series=1
+                    // (Chris's own Stalker player does this, and it plays episodes ours got "No such file" for).
+                    tries += "file_$id series=1" to { linkFor("/media/file_$id.mpg", "1") }
                 }
                 if (cmd.isNotBlank() && cmd != skip) {
                     later += "link(cmd) ${cmd.take(50)}" to { linkFor(cmd) }
@@ -921,8 +923,11 @@ class StalkerClient(
             for ((uaName, ua) in uaCandidates) {
                 val (ok, res) = probe(u, ua)
                 probes++
-                if (Regex("(^|→)404\\b").containsMatchIn(res) || res.contains("No such file", true)) missing++
+                val gone = Regex("(^|→)404\\b").containsMatchIn(res) || res.contains("No such file", true)
+                if (gone) missing++
                 summary += "     as $uaName ⇒ $res  [${secs()}]"
+                // "File not found" isn't about who's asking, so don't try the other identities on this link.
+                if (gone) break
                 if (ok) {
                     videoUa = ua; provenUa = ua
                     summary += "  ✓ using $name as $uaName"
