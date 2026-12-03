@@ -570,7 +570,8 @@ class StalkerClient(
                 number = n,
                 // No cmd: the episode's video files have to be looked up by id when it's played.
                 cmd = cmd.ifBlank { "ep:${item.id}:${season.id}:${it.optString("id")}" },
-                seriesParam = if (cmd.isBlank()) "" else n,
+                // For "ep:" episodes this carries the episode number to the link request (the portal needs it).
+                seriesParam = n,
             )
         }
 
@@ -841,7 +842,7 @@ class StalkerClient(
     /** Set once a link has passed the check: later plays skip the check and start straight away. */
     @Volatile private var provenUa: String? = null
 
-    private fun playFiles(movieId: String, seasonId: String, episodeId: String, skip: String, log: MutableList<String>): String? {
+    private fun playFiles(movieId: String, seasonId: String, episodeId: String, skip: String, log: MutableList<String>, epNum: String = ""): String? {
         val t0 = System.currentTimeMillis()
         fun secs() = String.format(java.util.Locale.US, "%.1fs", (System.currentTimeMillis() - t0) / 1000.0)
         val rows = runCatching {
@@ -878,11 +879,17 @@ class StalkerClient(
                 val url = f.optString("url").clean()
                 val cmd = f.optString("cmd").clean()
                 if (id.isNotBlank()) {
-                    tries += "file_$id" to { linkFor("/media/file_$id.mpg") }
-                    // series=1 means "episode 1" on some portals, so movies get it straight away. For episodes it's
-                    // tried second: some portals only hand out a working link for an episode's file with series=1
-                    // (Chris's own Stalker player does this, and it plays episodes ours got "No such file" for).
-                    tries += "file_$id series=1" to { linkFor("/media/file_$id.mpg", "1") }
+                    if (ep.isBlank()) {
+                        tries += "file_$id" to { linkFor("/media/file_$id.mpg") }
+                        tries += "file_$id series=1" to { linkFor("/media/file_$id.mpg", "1") }
+                    } else {
+                        // Episodes: the portal builds the video's address from the series number it's given,
+                        // and with none it uses 1, which is why only episode 1 of each season used to play.
+                        val n = epNum.ifBlank { row.optString("series_number").clean() }.takeIf { it.toIntOrNull() != null }
+                        if (n != null) tries += "file_$id series=$n" to { linkFor("/media/file_$id.mpg", n) }
+                        tries += "file_$id" to { linkFor("/media/file_$id.mpg") }
+                        if (n != "1") tries += "file_$id series=1" to { linkFor("/media/file_$id.mpg", "1") }
+                    }
                 }
                 if (cmd.isNotBlank() && cmd != skip) {
                     later += "link(cmd) ${cmd.take(50)}" to { linkFor(cmd) }
@@ -959,8 +966,9 @@ class StalkerClient(
 
         // Episodes from newer portals: look the files up by movie/season/episode id.
         if (cmd.startsWith("ep:")) {
-            val (m, sid, eid) = cmd.removePrefix("ep:").split(":").let { Triple(it[0], it.getOrElse(1) { "0" }, it.getOrElse(2) { "0" }) }
-            playFiles(m, sid, eid, "", log)?.let { return it }
+            val parts = cmd.removePrefix("ep:").split(":")
+            val (m, sid, eid) = Triple(parts[0], parts.getOrElse(1) { "0" }, parts.getOrElse(2) { "0" })
+            playFiles(m, sid, eid, "", log, epNum = series)?.let { return it }
             throw IOException(
                 (if (log.any { it.contains("(none)") }) "This episode isn't available from your provider yet."
                 else "The portal didn't return a stream for this episode.") + "\n" + log.joinToString("\n")
