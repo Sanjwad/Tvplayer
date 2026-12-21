@@ -395,6 +395,9 @@ internal fun Hero(item: VodItem?) {
             model = item.backdrop ?: item.poster, contentDescription = null,
             modifier = Modifier.fillMaxHeight().fillMaxWidth(0.62f).align(Alignment.TopEnd).clip(RoundedCornerShape(10.dp)),
             contentScale = ContentScale.Crop,
+            // The banner is much wider than a backdrop, so only a strip of it shows. Keep the upper part
+            // (where faces usually are) instead of the middle, which cut people off at the neck.
+            alignment = androidx.compose.ui.BiasAlignment(0f, -0.75f),
         )
         // Fade the picture into the background on the left so the text stays readable.
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
