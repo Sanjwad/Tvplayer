@@ -1163,18 +1163,22 @@ fun MyListScreen(onOpen: (type: String, item: VodItem, seasonId: String?) -> Uni
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         val listScope = rememberCoroutineScope()
         val rowSpec = LocalBringIntoViewSpec.current
+        // Where each row sits in the list (rows above the screen aren't "visible", so look it up here).
+        val rowIndex = remember { HashMap<String, Int>() }
         fun align(key: String) {
-            val idx = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index ?: return
+            val idx = rowIndex[key] ?: listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index ?: return
             if (listState.firstVisibleItemIndex == idx && listState.firstVisibleItemScrollOffset == 0) return
             listScope.launch { listState.animateScrollToItem(idx) }
         }
-        fun androidx.compose.foundation.lazy.LazyListScope.row(key: String, content: @Composable () -> Unit) = item(key) {
+        var nextIndex = 0
+        fun androidx.compose.foundation.lazy.LazyListScope.row(key: String, content: @Composable () -> Unit) = run { rowIndex[key] = nextIndex++ }.let { item(key) {
             Box(Modifier.onFocusChanged { if (it.hasFocus) align(key) }) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) { content() }
             }
-        }
+        } }
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
         LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            nextIndex = 0; rowIndex.clear()
             // Titles friends sent with "Send to…". OK finds it on your service; hold OK to remove it.
             if (sent.isNotEmpty()) row("r1") {
                 Column {
