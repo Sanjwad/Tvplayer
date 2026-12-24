@@ -422,7 +422,16 @@ internal fun Hero(item: VodItem?) {
             contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.4f))
         Column(Modifier.fillMaxWidth(0.55f).padding(top = 8.dp)) {
             Text(item.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = listOfNotNull(item.year.ifBlank { null }, if (item.isSeries) "Series" else null)
+            // How long it is, so you can pick one that fits the time you've got without opening it.
+            val mins by produceState(0, item.id) {
+                val t = Session.tmdb ?: return@produceState
+                value = withContext(Dispatchers.IO) { runCatching { t.runtime(item.name, item.year, item.isSeries) }.getOrDefault(0) }
+            }
+            val length = mins.takeIf { it > 0 }?.let { m ->
+                val hm = if (m >= 60) "${m / 60}h${if (m % 60 > 0) " ${m % 60}m" else ""}" else "${m}m"
+                if (item.isSeries) "about $hm an episode" else hm
+            }
+            val meta = listOfNotNull(item.year.ifBlank { null }, if (item.isSeries) "Series" else null, length)
             if (meta.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(meta.joinToString("  ·  "), fontSize = 14.sp, color = TextDim)
