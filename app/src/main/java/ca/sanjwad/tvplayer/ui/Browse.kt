@@ -365,10 +365,17 @@ private fun PosterRow(
                   androidx.compose.runtime.snapshotFlow { rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
                       .collect { last -> if (last >= list.size - 8) onNearEnd() }
               }
-              LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              // Arriving from another row (Up/Down) lands on the leftmost title showing, not on whichever
+              // tile happens to be nearest, which could be the last one in the row.
+              val enterFr = remember { FocusRequester() }
+              LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  modifier = Modifier.focusProperties {
+                      enter = { if (restoreIdx >= 0) FocusRequester.Default else enterFr }
+                  }) {
                 items(list.size) { i -> val item = list[i]
                     PosterTile(item, { onFocusItem(item); onRowFocus(); atLeft = i <= rowState.firstVisibleItemIndex }, badgeFor(item),
-                        (if (i == 0) firstItem else Modifier).then(if (i == restoreIdx) Modifier.focusRequester(restoreFr) else Modifier)) {
+                        (if (i == 0) firstItem else Modifier).then(if (i == restoreIdx) Modifier.focusRequester(restoreFr) else Modifier)
+                            .then(if (i == rowState.firstVisibleItemIndex) Modifier.focusRequester(enterFr) else Modifier)) {
                         if (vs != null && rowKey != null) {
                             vs.rowScroll[rowKey] = rowState.firstVisibleItemIndex to rowState.firstVisibleItemScrollOffset
                             vs.focusRow = rowKey; vs.focusIndex = i; vs.restoreFocus = true
