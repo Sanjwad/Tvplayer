@@ -17,7 +17,7 @@ object Updater {
     private val BASE = if (BuildConfig.UPDATE_TAG == "latest") "https://github.com/Sanjwad/Tvplayer/releases/latest/download"
         else "https://github.com/Sanjwad/Tvplayer/releases/download/${BuildConfig.UPDATE_TAG}"
 
-    data class Update(val versionCode: Int, val versionName: String)
+    data class Update(val versionCode: Int, val versionName: String, val notes: List<String> = emptyList())
 
     /** Bumped by the "Check for updates" button in Settings; the update window listens for it. */
     val manualCheck = androidx.compose.runtime.mutableIntStateOf(0)
@@ -40,7 +40,8 @@ object Updater {
             if (!r.isSuccessful) throw java.io.IOException("GitHub said ${r.code}")
             val o = JSONObject(r.body?.string().orEmpty())
             val code = o.optInt("versionCode", 0)
-            return if (code > BuildConfig.VERSION_CODE) Update(code, o.optString("versionName")) else null
+            val notes = o.optJSONArray("notes")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty()
+            return if (code > BuildConfig.VERSION_CODE) Update(code, o.optString("versionName"), notes) else null
         }
     }
 

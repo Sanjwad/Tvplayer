@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +71,12 @@ fun UpdatePrompt() {
             else Updater.manualStatus.value = "You have the newest build (${BuildConfig.VERSION_CODE})"
         }.onFailure { Updater.manualStatus.value = "Couldn't check: ${it.message ?: "no connection"}" }
     }
+    var fresh by remember { mutableStateOf<List<ca.sanjwad.tvplayer.WhatsNew.Entry>>(emptyList()) }
+    LaunchedEffect(Unit) { delay(2500); fresh = withContext(Dispatchers.IO) { ca.sanjwad.tvplayer.WhatsNew.unseen(ctx) } }
+    if (fresh.isNotEmpty() && (update == null || dismissed)) {
+        WhatsNewDialog(fresh, title = "TV Pal has been updated", onClose = { ca.sanjwad.tvplayer.WhatsNew.markSeen(ctx); fresh = emptyList() })
+        return
+    }
     val u = update ?: return
     if (dismissed) return
 
@@ -93,6 +101,11 @@ fun UpdatePrompt() {
             Text("Update available", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.height(6.dp))
             Text("TV Pal build ${u.versionCode} is ready. You have build ${BuildConfig.VERSION_CODE}.", fontSize = 15.sp, color = TextDim)
+            if (u.notes.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text("What's new", fontSize = 15.sp, color = Accent, fontWeight = FontWeight.SemiBold)
+                u.notes.take(5).forEach { n -> Text("•  $n", fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(top = 3.dp)) }
+            }
             Spacer(Modifier.height(18.dp))
             if (state == "downloading") {
                 Text("Downloading…  ${(progress * 100).toInt()}%", fontSize = 15.sp, color = Color.White)
@@ -113,6 +126,42 @@ fun UpdatePrompt() {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TvButton("Update now", onClick = { start() }, modifier = Modifier.focusRequester(fr))
                     TvButton("Later", onClick = { dismissed = true })
+                }
+            }
+        }
+    }
+}
+
+/** The list of changes, newest first: after an update (once) and from Settings → What's new. */
+@Composable
+fun WhatsNewDialog(entries: List<ca.sanjwad.tvplayer.WhatsNew.Entry>, title: String = "What's new in TV Pal", onClose: () -> Unit) {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.width(640.dp).clip(RoundedCornerShape(14.dp)).background(Panel).padding(28.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                TvButton("Got it", onClick = onClose, modifier = Modifier.focusRequester(fr))
+            }
+            Spacer(Modifier.height(14.dp))
+            // Each update is focusable so Down scrolls through older ones.
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.height(400.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(entries.size) { i ->
+                    val e = entries[i]
+                    var focused by remember { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (focused) Color(0x22FFFFFF) else Color.Transparent)
+                        .onFocusChanged { focused = it.isFocused }.focusable().padding(12.dp)) {
+                        Text(ca.sanjwad.tvplayer.WhatsNew.pretty(e.date), fontSize = 14.sp, color = Accent, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        e.notes.forEach { n ->
+                            Row(Modifier.padding(vertical = 3.dp)) {
+                                Text("•  ", fontSize = 15.sp, color = TextDim)
+                                Text(n, fontSize = 15.sp, color = Color.White)
+                            }
+                        }
+                    }
                 }
             }
         }

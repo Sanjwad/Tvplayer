@@ -57,7 +57,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk tvplayer.apk
-          echo '{"versionCode": ${{ github.run_number }}, "versionName": "0.1.${{ github.run_number }}"}' > version.json
+          # The newest "What's new" notes go in too, so the update window can say what's changed.
+          jq -c --argjson code ${{ github.run_number }} '{versionCode: $code, versionName: ("0.1." + ($code|tostring)), notes: (.[0].notes // [])}' app/src/main/assets/whatsnew.json > version.json
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest tvplayer.apk version.json \
             --title "TV Pal build ${{ github.run_number }}" \
@@ -70,7 +71,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk tvplayer.apk
-          echo '{"versionCode": ${{ github.run_number }}, "versionName": "0.1.${{ github.run_number }}-test"}' > version.json
+          jq -c --argjson code ${{ github.run_number }} '{versionCode: $code, versionName: ("0.1." + ($code|tostring) + "-test"), notes: (.[0].notes // [])}' app/src/main/assets/whatsnew.json > version.json
           gh release delete stalker-test --yes --cleanup-tag || true
           gh release create stalker-test tvplayer.apk version.json \
             --title "TV Pal Test build ${{ github.run_number }}" \

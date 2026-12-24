@@ -472,6 +472,9 @@ fun SetupScreen(prefs: Prefs, hasSaved: Boolean, onCancel: () -> Unit, onSaved: 
                     TvButton("Change login details", onClick = { editing = true }, modifier = Modifier.focusRequester(fr))
                     if (prefs.isStalker && ca.sanjwad.tvplayer.BuildConfig.TEST_BUILD) TvButton("Portal log", onClick = { showLog = true })
                     TvButton("Check for updates", onClick = { ca.sanjwad.tvplayer.Updater.manualCheck.intValue++ })
+                    var news by remember { mutableStateOf(false) }
+                    TvButton("What's new", onClick = { news = true })
+                    if (news) WhatsNewDialog(ca.sanjwad.tvplayer.WhatsNew.all(LocalContext.current)) { news = false }
                 }
                 ca.sanjwad.tvplayer.Updater.manualStatus.value?.let {
                     Spacer(Modifier.height(6.dp)); Text(it, fontSize = 14.sp, color = TextDim)

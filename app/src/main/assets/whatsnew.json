@@ -1,0 +1,23 @@
+[
+  {"date": "2026-12-23", "notes": [
+    "Movie and show pages now say how long it is: a movie's running time, or how long a show's episodes usually are.",
+    "Pausing now shows how far in you are, how much is left and what time it'll finish.",
+    "The picture at the top of the screen is shown whole and fades in smoothly, instead of a cropped strip.",
+    "This list: after an update, TV Pal tells you what changed. You can see it any time in Settings, under What's new."
+  ]},
+  {"date": "2026-12-03", "notes": [
+    "Stalker logins: later episodes of a season now play. Before, only episode 1 worked on some services."
+  ]},
+  {"date": "2026-11-28", "notes": [
+    "If your provider is missing a video, TV Pal now says so plainly instead of trying again and again.",
+    "Error messages are shorter and say what to do, without the technical details."
+  ]},
+  {"date": "2026-11-26", "notes": [
+    "My List checks for new episodes in the background, so it's up to date when you open it.",
+    "TV Pal has a new name, icon and look."
+  ]},
+  {"date": "2026-11-24", "notes": [
+    "My List is grouped: shows with new episodes first, then shows to continue or start, then movies.",
+    "Add titles to My List from your phone: link it in Settings with the QR code."
+  ]}
+]
