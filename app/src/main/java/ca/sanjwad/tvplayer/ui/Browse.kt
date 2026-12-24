@@ -1139,9 +1139,25 @@ fun MyListScreen(onOpen: (type: String, item: VodItem, seasonId: String?) -> Uni
     LaunchedEffect(firstSaved?.id) { if (hero == null && firstSaved != null) setHero(firstSaved) }
     Column(Modifier.fillMaxSize()) {
         Hero(hero)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Moving to a row lines it up right under the picture, so the row above never peeks out as a
+        // cut-off strip. The list only moves for that; rows still scroll sideways as normal.
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val listScope = rememberCoroutineScope()
+        val rowSpec = LocalBringIntoViewSpec.current
+        fun align(key: String) {
+            val idx = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index ?: return
+            if (listState.firstVisibleItemIndex == idx && listState.firstVisibleItemScrollOffset == 0) return
+            listScope.launch { listState.animateScrollToItem(idx) }
+        }
+        fun androidx.compose.foundation.lazy.LazyListScope.row(key: String, content: @Composable () -> Unit) = item(key) {
+            Box(Modifier.onFocusChanged { if (it.hasFocus) align(key) }) {
+                CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) { content() }
+            }
+        }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Titles friends sent with "Send to…". OK finds it on your service; hold OK to remove it.
-            if (sent.isNotEmpty()) item {
+            if (sent.isNotEmpty()) row("r1") {
                 Column {
                     Text("📨  Sent to you", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
@@ -1159,22 +1175,22 @@ fun MyListScreen(onOpen: (type: String, item: VodItem, seasonId: String?) -> Uni
                 }
             }
             // Grouped by kind: shows first, then movies (to start, then the ones you're partway through).
-            item { showRow("Shows — new episodes", newEps) }
-            item { resumeRow("Shows — continue watching", resume.filter { it.seriesId != null }) }
-            item { showRow("Shows — start watching", notStarted) }
-            item { showRow("Checking for new episodes…", checking) }
+            row("r2") { showRow("Shows — new episodes", newEps) }
+            row("r3") { resumeRow("Shows — continue watching", resume.filter { it.seriesId != null }) }
+            row("r4") { showRow("Shows — start watching", notStarted) }
+            row("r5") { showRow("Checking for new episodes…", checking) }
             val resumeMovies = resume.filter { it.seriesId == null }
             val partway = resumeMovies.map { it.key.removePrefix("m:") }.toSet()
             val toStart = movies.filter { it.item.id !in partway }
-            if (toStart.isNotEmpty()) item {
+            if (toStart.isNotEmpty()) row("r6") {
                 val byId = toStart.associateBy { it.item.id }
                 PosterRow("Movies — to start", toStart.map { it.item }, setHero,
                     onOpen = { item -> byId[item.id]?.let { onOpen(it.type, item, null) } })
             }
-            item { resumeRow("Movies — continue watching", resumeMovies) }
-            item { showRow("Shows — caught up, waiting for new episodes", caughtUp) }
+            row("r7") { resumeRow("Movies — continue watching", resumeMovies) }
+            row("r8") { showRow("Shows — caught up, waiting for new episodes", caughtUp) }
             // Right at the bottom: what this household has sent to friends.
-            if (sentByMe.isNotEmpty()) item {
+            if (sentByMe.isNotEmpty()) row("r9") {
                 Column {
                     Text("📤  Sent by you", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
@@ -1189,6 +1205,7 @@ fun MyListScreen(onOpen: (type: String, item: VodItem, seasonId: String?) -> Uni
                     }
                 }
             }
+        }
         }
     }
     removeSent?.let { r ->
