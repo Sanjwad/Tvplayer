@@ -114,6 +114,33 @@ class TmdbClient(private val key: String) {
         return ext.optString("imdb_id").takeIf { it.startsWith("tt") }
     }
 
+    private val backdrops = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Already looked up: the wide picture, "" for none, or null if not asked yet. */
+    fun peekBackdrop(title: String, year: String, isSeries: Boolean): String? =
+        backdrops["$isSeries|${TitleMatch.queryName(title)}|${year.take(4)}"]
+
+    /**
+     * A wide scene picture for the banner: TMDB's best-rated backdrop without any text on it, or its
+     * main backdrop. Providers often only have the poster cropped wide, title lettering and all.
+     */
+    fun backdrop(title: String, year: String, isSeries: Boolean): String? {
+        val key = "$isSeries|${TitleMatch.queryName(title)}|${year.take(4)}"
+        backdrops[key]?.let { return it.ifEmpty { null } }
+        val id = (if (isSeries) findTv(title, year) else findMovie(title, year))
+        val kind = if (isSeries) "tv" else "movie"
+        val path = id?.let {
+            val imgs = get("$kind/$it/images", "include_image_language" to "null").optJSONArray("backdrops")
+            val best = imgs?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i) }
+                .maxByOrNull { o -> o.optDouble("vote_average", 0.0) * 1000 + o.optInt("vote_count", 0) } }
+            best?.optString("file_path")?.takeIf { p -> p.startsWith("/") }
+                ?: get("$kind/$it").optString("backdrop_path").takeIf { p -> p.startsWith("/") }
+        }
+        val url = path?.let { "https://image.tmdb.org/t/p/w1280$it" }
+        backdrops[key] = url.orEmpty()
+        return url
+    }
+
     private val runtimes = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     /** Length in minutes: a movie's running time, or a show's usual episode length. 0 = unknown. */

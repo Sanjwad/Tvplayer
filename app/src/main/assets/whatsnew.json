@@ -2,7 +2,8 @@
   {"date": "2026-12-23", "notes": [
     "Movie and show pages now say how long it is: a movie's running time, or how long a show's episodes usually are.",
     "Pausing now shows how far in you are, how much is left and what time it'll finish.",
-    "The picture at the top of the screen is shown whole and fades in smoothly, instead of a cropped strip.",
+    "The picture at the top of the screen is now a proper scene from the film or show, shown whole and fading in smoothly.",
+    "My List keeps the row you're on lined up neatly under the picture.",
     "This list: after an update, TV Pal tells you what changed. You can see it any time in Settings, under What's new."
   ]},
   {"date": "2026-12-03", "notes": [

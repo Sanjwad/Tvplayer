@@ -398,7 +398,17 @@ internal fun Hero(item: VodItem?) {
         // row and fading into the background on the left and at the bottom, like a TV home screen.
         // The picture itself fades to see-through (rather than having a coloured fade painted over it),
         // so there's no visible edge whatever colour is behind it.
-        AsyncImage(model = item.backdrop ?: item.poster, contentDescription = null,
+        // TMDB's scene picture when there is one (no title lettering), else the provider's.
+        val tmdbPic by produceState(Session.tmdb?.peekBackdrop(item.name, item.year, item.isSeries), item.id) {
+            val t = Session.tmdb
+            value = t?.peekBackdrop(item.name, item.year, item.isSeries)
+            if (t != null && value == null)
+                value = withContext(Dispatchers.IO) { runCatching { t.backdrop(item.name, item.year, item.isSeries) }.getOrNull() }.orEmpty()
+        }
+        // Wait for the lookup (quick, and remembered) so the picture doesn't swap a moment later.
+        val pic = when { Session.tmdb == null -> item.backdrop ?: item.poster; tmdbPic == null -> null
+            else -> tmdbPic!!.ifEmpty { item.backdrop ?: item.poster } }
+        if (pic != null) AsyncImage(model = pic, contentDescription = null,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f)
                 .then(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)).aspectRatio(16f / 9f)
                 .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen, alpha = 0.9f)
