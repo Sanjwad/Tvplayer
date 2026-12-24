@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -394,16 +396,20 @@ internal fun Hero(item: VodItem?) {
         if (item == null) return@Box
         // The whole picture (16:9, nothing cut off) in the top right, running down behind the first
         // row and fading into the background on the left and at the bottom, like a TV home screen.
-        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f)
-            .then(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)).aspectRatio(16f / 9f)) {
-            AsyncImage(model = item.backdrop ?: item.poster, contentDescription = null,
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                alignment = androidx.compose.ui.BiasAlignment(0f, -0.4f))
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                0.0f to Bg, 0.25f to Bg.copy(alpha = 0.75f), 0.55f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0.0f to Color.Transparent, 0.55f to Color.Transparent, 0.85f to Bg.copy(alpha = 0.85f), 1.0f to Bg)))
-        }
+        // The picture itself fades to see-through (rather than having a coloured fade painted over it),
+        // so there's no visible edge whatever colour is behind it.
+        AsyncImage(model = item.backdrop ?: item.poster, contentDescription = null,
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f)
+                .then(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)).aspectRatio(16f / 9f)
+                .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen, alpha = 0.9f)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.horizontalGradient(0.0f to Color.Transparent, 0.45f to Color.Black),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(0.0f to Color.Black, 0.45f to Color.Black, 1.0f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                },
+            contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.4f))
         Column(Modifier.fillMaxWidth(0.55f).padding(top = 8.dp)) {
             Text(item.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val meta = listOfNotNull(item.year.ifBlank { null }, if (item.isSeries) "Series" else null)
