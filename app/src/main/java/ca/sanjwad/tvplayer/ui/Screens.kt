@@ -1435,7 +1435,16 @@ fun DetailScreen(type: String, start: VodItem, startSeasonId: String? = null, on
                 Text(item.name, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2)
                 // Year, then the language (if it isn't English) and the provider's section it's filed under.
                 val lang = ca.sanjwad.tvplayer.stalker.Lang.badge(item)?.let { ca.sanjwad.tvplayer.stalker.Lang.name(it) }
-                val meta = listOfNotNull(item.year.ifBlank { null }, lang?.let { "$it audio" },
+                // How long it is (from TMDB): "1h 32m" for a movie, "about 45m an episode" for a show.
+                val mins by androidx.compose.runtime.produceState(0, item.id) {
+                    val t = Session.tmdb ?: return@produceState
+                    value = withContext(Dispatchers.IO) { runCatching { t.runtime(item.name, item.year, item.isSeries) }.getOrDefault(0) }
+                }
+                val length = mins.takeIf { it > 0 }?.let { m ->
+                    val hm = if (m >= 60) "${m / 60}h${if (m % 60 > 0) " ${m % 60}m" else ""}" else "${m}m"
+                    if (item.isSeries) "about $hm an episode" else hm
+                }
+                val meta = listOfNotNull(item.year.ifBlank { null }, length, lang?.let { "$it audio" },
                     item.group.ifBlank { null }?.let { "from $it" }).joinToString("   ·   ")
                 if (meta.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))

@@ -114,6 +114,25 @@ class TmdbClient(private val key: String) {
         return ext.optString("imdb_id").takeIf { it.startsWith("tt") }
     }
 
+    private val runtimes = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Length in minutes: a movie's running time, or a show's usual episode length. 0 = unknown. */
+    fun runtime(title: String, year: String, isSeries: Boolean): Int {
+        val q = TitleMatch.queryName(title)
+        if (q.isBlank()) return 0
+        val key = "$isSeries|$q|${year.take(4)}"
+        runtimes[key]?.let { return it }
+        // Same careful matching as About and Cast, so the length belongs to the right title.
+        val id = (if (isSeries) findTv(title, year) else findMovie(title, year)) ?: return 0
+        val mins = if (isSeries) {
+            val o = get("tv/$id")
+            o.optJSONArray("episode_run_time")?.optInt(0, 0)?.takeIf { it > 0 }
+                ?: o.optJSONObject("last_episode_to_air")?.optInt("runtime", 0) ?: 0
+        } else get("movie/$id").optInt("runtime", 0)
+        runtimes[key] = mins
+        return mins
+    }
+
     /** TMDB's average score for the best match of a title, or null. */
     fun score(title: String, year: String, isSeries: Boolean): Double? {
         val q = TitleMatch.queryName(title)
