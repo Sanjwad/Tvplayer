@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -391,19 +392,18 @@ internal fun Hero(item: VodItem?) {
     // Always the same height, even before anything is selected, so the rows never jump.
     Box(Modifier.fillMaxWidth().height(220.dp)) {
         if (item == null) return@Box
-        AsyncImage(
-            model = item.backdrop ?: item.poster, contentDescription = null,
-            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.62f).align(Alignment.TopEnd).clip(RoundedCornerShape(10.dp)),
-            contentScale = ContentScale.Crop,
-            // The banner is much wider than a backdrop, so only a strip of it shows. Keep the upper part
-            // (where faces usually are) instead of the middle, which cut people off at the neck.
-            alignment = androidx.compose.ui.BiasAlignment(0f, -0.75f),
-        )
-        // Fade the picture into the background on the left so the text stays readable.
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0.0f to Bg, 0.38f to Bg, 0.62f to Bg.copy(alpha = 0.55f), 1.0f to Color.Transparent)))
-        Box(Modifier.fillMaxWidth().height(60.dp).align(Alignment.BottomCenter)
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Bg))))
+        // The whole picture (16:9, nothing cut off) in the top right, running down behind the first
+        // row and fading into the background on the left and at the bottom, like a TV home screen.
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f)
+            .then(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)).aspectRatio(16f / 9f)) {
+            AsyncImage(model = item.backdrop ?: item.poster, contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                alignment = androidx.compose.ui.BiasAlignment(0f, -0.4f))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                0.0f to Bg, 0.25f to Bg.copy(alpha = 0.75f), 0.55f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0.0f to Color.Transparent, 0.55f to Color.Transparent, 0.85f to Bg.copy(alpha = 0.85f), 1.0f to Bg)))
+        }
         Column(Modifier.fillMaxWidth(0.55f).padding(top = 8.dp)) {
             Text(item.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val meta = listOfNotNull(item.year.ifBlank { null }, if (item.isSeries) "Series" else null)

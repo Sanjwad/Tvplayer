@@ -595,6 +595,7 @@ class PlayerActivity : ComponentActivity() {
                         subtitle = intent.getStringExtra("subtitle").orEmpty(),
                         plot = intent.getStringExtra("plot").orEmpty(),
                         poster = intent.getStringExtra("poster"),
+                        positionMs = player.currentPosition, durationMs = player.duration.coerceAtLeast(0),
                         onResume = { closeOverlay(); player.play() },
                         // Catch-up is a TV programme, not a film: TMDB would guess wrongly.
                         onCast = if (Session.tmdb != null && !isCatchup) ({ overlay = "cast" }) else null,

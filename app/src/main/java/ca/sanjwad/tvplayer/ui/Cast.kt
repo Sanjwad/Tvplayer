@@ -363,6 +363,7 @@ fun PauseOverlay(
     title: String, subtitle: String, plot: String, poster: String?,
     onResume: () -> Unit, onCast: (() -> Unit)?, onBack: () -> Unit, onAbout: (() -> Unit)? = null,
     onTracks: (() -> Unit)? = null,
+    positionMs: Long = 0, durationMs: Long = 0,
 ) {
     BackHandler(onBack = onBack)
     val fr = remember { FocusRequester() }
@@ -383,6 +384,21 @@ fun PauseOverlay(
                 if (plot.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(plot, fontSize = 14.sp, color = Color(0xFFD5DAE1), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+                // Where you are: a progress bar, time left and when it'll finish.
+                if (durationMs > 60_000 && positionMs in 0..durationMs) {
+                    Spacer(Modifier.height(16.dp))
+                    Box(Modifier.width(520.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x44FFFFFF))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(positionMs.toFloat() / durationMs).background(Accent))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val left = (durationMs - positionMs) / 60_000
+                    val leftText = if (left >= 60) "${left / 60}h ${left % 60}m left" else "${left}m left"
+                    val ends = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+                        .format(java.util.Date(System.currentTimeMillis() + durationMs - positionMs))
+                    fun hm(ms: Long): String { val m = ms / 60_000; return if (m >= 60) "%d:%02d".format(m / 60, m % 60) else "${m}m" }
+                    Text("${hm(positionMs)} of ${hm(durationMs)}   ·   $leftText   ·   ends at $ends",
+                        fontSize = 16.sp, color = Color.White)
                 }
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
